@@ -5,6 +5,7 @@ name: Horizore for Windows
 on:
   push:
   pull_request:
+  workflow_dispatch:   # also lets you press "Run workflow" in the Actions tab
 
 jobs:
   build:
