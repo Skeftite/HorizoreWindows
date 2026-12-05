@@ -4,9 +4,10 @@ The Windows version of [Horizore](https://github.com/Skeftite/horizoreMac), a si
 wormhole between two worlds (a forest and a desert): walk through it, push objects through it and watch
 the light bend around it.
 
-> **Status: the Windows app is not written yet.** What is here and works: the shared C++ core that holds
-> everything Horizore does, with 779 passing tests. The window, the Direct3D renderer and the installer
-> are the next steps.
+> **Status: the Windows app is written but has not been built on a PC yet.** The shared C++ core (779 passing
+> tests) and the app in `Windows/` (Win32, Direct3D 11, Direct2D) are here. Switch on `ci/windows.yml` (see
+> `ci/README.md`) to get `Horizore.exe` from GitHub Actions; the first run will show any compile errors.
+> Not done yet: Supabase updates, the `.msi` installer, the Settings window.
 
 The Mac and Windows apps use the same core and look exactly alike; only the buttons differ (liquid glass on
 the Mac, Windows style here).

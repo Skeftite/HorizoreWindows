@@ -1,10 +1,32 @@
 # Changelog
 
-Versions are `major.minor.fix`, as for the Mac app ([HorizoreMac](https://github.com/Skeftite/horizoreMac)).
+Versions are `major.minor.fix`: big update → first number, small or medium update → second number,
+bug fix → third number. Earlier versions (1.x) are in the [HorizoreMac](https://github.com/Skeftite/horizoreMac)
+history.
 
-## Unreleased
+## Unreleased — Windows app
 
 ### Added
-- The shared C++ core (`Core/`) with 779 tests, the same one the Mac app 2.0.0 runs on.
-- `Supabase/releases_windows.sql`: a separate table for Windows releases.
-- A plan for the Windows app (`Windows/README.md`).
+- `Windows/`: the Windows app on the shared core. Win32 window with the three views (POV1, Preview, POV2), a
+  panel with the wormhole settings, objects and camera commands, menus and shortcuts, `.whsf` Open/Save with the
+  unsaved-changes prompt, draggable dividers and swapping views.
+- Direct3D 11 renderer for the POV views. Its HLSL shader is generated from the Mac app's Metal shader by
+  `Windows/tools/port_shader.py`, and is fed by the same `hz_render_inputs` numbers.
+- The move gizmo and labels are drawn in the same frame as the picture.
+- CMake build with a test that compiles the shader, and a GitHub Actions workflow (`Windows/ci/windows.yml`).
+- Not done yet: Supabase updates, the `.msi` installer, the Settings window. Not yet built on a real PC.
+
+## 2.0.0 — macOS app on the shared core
+
+### Changed
+- What Horizore does now lives in a shared C++ core (`Core/`), used by the Mac app and by the coming
+  Windows app, so both behave and look the same. The Mac app keeps its look, including the liquid glass
+  buttons.
+- Moved into the core: the throat profile of the four shapes, the pit in the ground at every Reach, the
+  object rule (an object only fits through if no wider than the tunnel), walking, orbiting, the
+  light-bending projection, picking, the move gizmo, `.whsf` files and the "unsaved changes" check, version
+  comparison and release notes → commits.
+- The core's results were checked against the 1.8.1 Swift code: 779 tests, including the exact shader
+  inputs for 24 wormhole settings, walking and objects.
+- Same bundle identifier and the same Supabase update system as 1.x: updating replaces the old app and
+  keeps its settings.
