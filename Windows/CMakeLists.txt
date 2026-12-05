@@ -22,7 +22,7 @@ add_executable(Horizore WIN32
   src/Horizore.rc)
 target_link_libraries(Horizore PRIVATE horizore_core
   d3d11 d3dcompiler dxgi d2d1 dwrite comctl32 comdlg32 shell32 user32 gdi32)
-target_compile_definitions(Horizore PRIVATE UNICODE _UNICODE)
+target_compile_definitions(Horizore PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
 set_source_files_properties(src/Horizore.rc PROPERTIES OBJECT_DEPENDS
   "${CMAKE_CURRENT_SOURCE_DIR}/shaders/pov.hlsl;${CMAKE_CURRENT_SOURCE_DIR}/src/Horizore.manifest")
 if(MSVC)

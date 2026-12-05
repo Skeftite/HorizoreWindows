@@ -1,12 +1,12 @@
 // Direct2D / DirectWrite helpers shared by the POV overlay and the Preview.
 #pragma once
 
+#include "common.h"
+
 #include <d2d1.h>
 #include <dwrite.h>
 
 #include <string>
-
-#include "common.h"
 
 namespace app::gfx {
 

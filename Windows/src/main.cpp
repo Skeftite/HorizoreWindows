@@ -2,6 +2,8 @@
 // the wormhole settings and the objects, the menus, and the project files. What Horizore does is decided
 // by the shared C++ core (Core/); this file only shows it and passes input to it.
 
+#include "common.h"
+
 #include <commctrl.h>
 #include <commdlg.h>
 #include <shellapi.h>
@@ -13,7 +15,6 @@
 #include <sstream>
 #include <vector>
 
-#include "common.h"
 #include "graphics.h"
 #include "pov_view.h"
 #include "preview_view.h"
