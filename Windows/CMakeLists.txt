@@ -27,6 +27,8 @@ set_source_files_properties(src/Horizore.rc PROPERTIES OBJECT_DEPENDS
   "${CMAKE_CURRENT_SOURCE_DIR}/shaders/pov.hlsl;${CMAKE_CURRENT_SOURCE_DIR}/src/Horizore.manifest")
 if(MSVC)
   target_compile_options(Horizore PRIVATE /W4 /utf-8)
+  # Our own manifest (modern controls, DPI) is embedded by Horizore.rc: do not let the linker add a second one
+  target_link_options(Horizore PRIVATE /MANIFEST:NO)
 endif()
 
 # The shader is the one thing that cannot be checked without a GPU compiler: this test compiles it
