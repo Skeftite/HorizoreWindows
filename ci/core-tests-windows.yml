@@ -1,0 +1,16 @@
+name: Core tests (Windows)
+
+# Builds the shared C++ core with MSVC and runs its tests. The tests compare the core with numbers
+# printed by the original Swift app, so a pass means Windows computes exactly what the Mac app does.
+on:
+  push:
+  pull_request:
+
+jobs:
+  core:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S Core -B Core/build-ci
+      - run: cmake --build Core/build-ci --config Release -j 4
+      - run: ctest --test-dir Core/build-ci -C Release --output-on-failure

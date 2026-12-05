@@ -1,0 +1,16 @@
+.DS_Store
+build/
+.tools/
+*.xcuserstate
+xcuserdata/
+DerivedData/
+
+# Windows / Visual Studio
+*.user
+*.suo
+.vs/
+x64/
+Debug/
+Release/
+*.msi
+*.exe
