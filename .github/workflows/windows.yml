@@ -1,0 +1,48 @@
+# Builds the Windows app for Intel/AMD (x64) and for ARM (arm64) on a Windows machine and checks it.
+# Copy this file to .github/workflows/windows.yml in the repository (the stored GitHub token cannot push workflows).
+name: Horizore for Windows
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:   # also lets you press "Run workflow" in the Actions tab
+
+jobs:
+  build:
+    name: build (${{ matrix.arch }})
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            platform: x64
+            can_run: true
+          - arch: arm64
+            platform: ARM64
+            # An ARM64 program cannot run on the x64 build machine, so it is built but not tested there
+            can_run: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S Windows -B build-win -A ${{ matrix.platform }}
+
+      - name: Build
+        run: cmake --build build-win --config Release
+
+      - name: Test (core tests and the shader compiles)
+        if: matrix.can_run
+        run: ctest --test-dir build-win -C Release --output-on-failure
+
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item build-win/Release/Horizore.exe dist/
+          Compress-Archive -Path dist/Horizore.exe -DestinationPath Horizore-Windows-${{ matrix.arch }}.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Horizore-Windows-${{ matrix.arch }}
+          path: Horizore-Windows-${{ matrix.arch }}.zip
