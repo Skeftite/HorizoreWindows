@@ -12,13 +12,18 @@
 #include <cwchar>
 #include <fstream>
 #include <future>
+#include <memory>
 #include <sstream>
+#include <thread>
 #include <vector>
 
+#include "controls.h"
 #include "graphics.h"
 #include "pov_view.h"
 #include "preview_view.h"
 #include "resource.h"
+#include "settings.h"
+#include "theme.h"
 
 namespace {
 
@@ -33,7 +38,7 @@ enum Command : int {
     IDM_CAM_RESET, IDM_CAM_FACE, IDM_CAM_TURN, IDM_CAM_WORLD_A, IDM_CAM_WORLD_B,
     IDM_WIDER, IDM_NARROWER, IDM_LONGER, IDM_SHORTER, IDM_SHARPER, IDM_GENTLER,
     IDM_ENLARGE_POV1, IDM_ENLARGE_PREVIEW, IDM_ENLARGE_POV2, IDM_DEFAULT_ARRANGEMENT,
-    IDM_HELP, IDM_ABOUT,
+    IDM_HELP, IDM_ABOUT, IDM_SETTINGS,
     IDM_SHAPE_BASE = 1200,   // + shape 0...3
     IDM_LAYOUT_BASE = 1210,  // + layout 0...2
     IDM_PRESET_BASE = 1220,  // + preset index
@@ -46,6 +51,8 @@ enum Command : int {
 constexpr UINT WM_APP_SHADERS = WM_APP + 1;
 constexpr UINT_PTR kFrameTimer = 1;
 constexpr UINT_PTR kPanelTimer = 2;
+constexpr UINT_PTR kUpdateTimer = 3;
+constexpr UINT WM_APP_UPDATE = WM_APP + 2;
 
 struct Control {
     HWND hwnd;
@@ -97,6 +104,8 @@ struct App {
     int dragBar = -1;
     int dragHeader = -1;
     std::wstring lastStatus;
+    std::string notifiedVersion;  // the update already announced this session
+    std::wstring updateStatus;    // shown in the status bar while a newer version is available
 } gApp;
 
 // ---- Helpers ---------------------------------------------------------------------------------------
@@ -220,14 +229,16 @@ HWND addLabel(const wchar_t* text, int id, int x, int y, int w, int h = 16, bool
     return addControl(L"STATIC", text, SS_LEFT | SS_NOPREFIX, id, x, y, w, h, bold);
 }
 
-HWND addButton(const wchar_t* text, int id, int x, int y, int w, int h = 24) {
-    return addControl(L"BUTTON", text, BS_PUSHBUTTON | WS_TABSTOP, id, x, y, w, h);
+HWND addButton(const wchar_t* text, int id, int x, int y, int w, int h = 28, bool primary = false) {
+    HWND b = addControl(L"BUTTON", text, BS_OWNERDRAW | WS_TABSTOP, id, x, y, w, h);
+    controls::styleButton(b, primary);
+    return b;
 }
 
 void addSlider(const Slider& s, int y) {
     addLabel(L"", s.labelId, 12, y, 296);
-    HWND t = addControl(TRACKBAR_CLASSW, L"", TBS_HORZ | TBS_NOTICKS | WS_TABSTOP, s.id, 8, y + 16, 300, 26);
-    SendMessageW(t, TBM_SETRANGE, TRUE, MAKELONG(static_cast<int>(std::lround(s.lo * s.scale)), static_cast<int>(std::lround(s.hi * s.scale))));
+    HWND t = addControl(L"HorizoreSlider", L"", WS_TABSTOP, s.id, 8, y + 16, 300, 26);
+    SendMessageW(t, controls::HZS_SETRANGE, static_cast<WPARAM>(std::lround(s.lo * s.scale)), static_cast<LPARAM>(std::lround(s.hi * s.scale)));
 }
 
 void placeControls() {
@@ -316,6 +327,8 @@ void createPanel() {
     y += 30;
     addButton(L"Help", IDM_HELP, 12, y, 144);
     addButton(L"Default Layout", IDM_DEFAULT_ARRANGEMENT, 164, y, 144);
+    y += 36;
+    addButton(L"Settings…", IDM_SETTINGS, 12, y, 296, 30, true);
 }
 
 std::wstring sliderText(const Slider& s, double value) {
@@ -334,7 +347,7 @@ void refreshPanel() {
         const double v = hz_get_double(m, s.key);
         HWND t = ctl(s.id);
         const int pos = static_cast<int>(std::lround(v * s.scale));
-        if (static_cast<int>(SendMessageW(t, TBM_GETPOS, 0, 0)) != pos) SendMessageW(t, TBM_SETPOS, TRUE, pos);
+        if (static_cast<int>(SendMessageW(t, controls::HZS_GETPOS, 0, 0)) != pos) SendMessageW(t, controls::HZS_SETPOS, static_cast<WPARAM>(pos), 0);
         setTextIfChanged(ctl(s.labelId), sliderText(s, v));
     }
     if (SendMessageW(ctl(IDC_SHAPE), CB_GETCURSEL, 0, 0) != hz_get_shape(m)) SendMessageW(ctl(IDC_SHAPE), CB_SETCURSEL, hz_get_shape(m), 0);
@@ -370,14 +383,15 @@ std::wstring statusText() {
     HZCameraState cs{};
     hz_camera_get(gApp.model, 0, &cs);
     wchar_t buf[192];
-    swprintf(buf, 192, L"v%ls   |   Minimap 1: world %ls · %.1f from the throat   |   ", widen(kVersion).c_str(),
-             cs.inOtherWorld ? L"B" : L"A", cs.distance);
+    swprintf(buf, 192, L"v%ls (%ls)   |   Minimap 1: world %ls · %.1f from the throat   |   ", widen(kVersion).c_str(),
+             widen(settings::architecture()).c_str(), cs.inOtherWorld ? L"B" : L"A", cs.distance);
     HZObject o{};
     const int index = hz_object_selected_index(gApp.model);
     std::wstring tip;
     if (index >= 0 && hz_object_get(gApp.model, index, &o)) tip = widen(o.name) + L" is selected. Drag its arrows in Minimap 1.";
     else if (hz_object_count(gApp.model) == 0) tip = L"Tip: add an object, then push it into the wormhole.";
     else tip = L"Click an object in Minimap 1 to select it. Press W to walk into the wormhole.";
+    if (!gApp.updateStatus.empty()) tip = gApp.updateStatus;
     return std::wstring(buf) + tip;
 }
 
@@ -507,6 +521,29 @@ void pickSpaceColor() {
     hz_set_space_color(gApp.model, toHexColor(GetRValue(cc.rgbResult) / 255.f, GetGValue(cc.rgbResult) / 255.f, GetBValue(cc.rgbResult) / 255.f).c_str());
 }
 
+/// The system colours or the Appearance choice changed: repaint everything in the new palette
+void onThemeChanged() {
+    theme::refresh();
+    theme::applyToWindow(gApp.hwnd);
+    for (int id : {IDC_PRESET, IDC_SHAPE, IDC_LAYOUT}) theme::applyToControl(ctl(id));
+    settings::themeChanged();
+    RedrawWindow(gApp.hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME);
+    DrawMenuBar(gApp.hwnd);
+}
+
+void openSettings(int page) {
+    settings::Context c;
+    c.instance = gApp.instance;
+    c.owner = gApp.hwnd;
+    c.font = gApp.font;
+    c.boldFont = gApp.boldFont;
+    c.pickSpaceColor = [] { pickSpaceColor(); };
+    c.resetSpaceColor = [] { hz_set_space_color(gApp.model, "#DCDEDC"); };
+    c.resetLayout = [] { hz_reset_arrangement(gApp.model); applyLayout(); };
+    c.themeChanged = [] { onThemeChanged(); };
+    settings::show(c, page);
+}
+
 void runCommand(int id) {
     HZModel* m = gApp.model;
     const int cam = gApp.activeCam;
@@ -547,6 +584,7 @@ void runCommand(int id) {
         case IDM_DEFAULT_ARRANGEMENT: hz_reset_arrangement(m); applyLayout(); break;
         case IDM_HELP: showHelp(); break;
         case IDM_ABOUT: showAbout(); break;
+        case IDM_SETTINGS: openSettings(0); break;
         case IDC_SPACE_COLOR: pickSpaceColor(); break;
         case IDC_SPACE_RESET: hz_set_space_color(m, "#DCDEDC"); break;
         default: break;
@@ -566,6 +604,8 @@ HMENU createMenus() {
     add(file, IDM_OPEN, L"&Open…\tCtrl+O");
     add(file, IDM_SAVE, L"&Save\tCtrl+S");
     add(file, IDM_SAVEAS, L"Save &As…\tCtrl+Shift+S");
+    sep(file);
+    add(file, IDM_SETTINGS, L"Se&ttings…\tCtrl+,");
     sep(file);
     add(file, IDM_EXIT, L"E&xit");
     AppendMenuW(bar, MF_POPUP, reinterpret_cast<UINT_PTR>(file), L"&File");
@@ -658,6 +698,7 @@ HACCEL createAccelerators() {
         {static_cast<BYTE>(V | C | S), VK_OEM_4, IDM_SHORTER},
         {static_cast<BYTE>(V | C | A | S), VK_OEM_6, IDM_SHARPER},
         {static_cast<BYTE>(V | C | A | S), VK_OEM_4, IDM_GENTLER},
+        {static_cast<BYTE>(V | C), VK_OEM_COMMA, IDM_SETTINGS},
         {V, VK_F1, IDM_HELP},
     };
     return CreateAcceleratorTableW(table, static_cast<int>(sizeof table / sizeof table[0]));
@@ -666,10 +707,11 @@ HACCEL createAccelerators() {
 // ---- Painting: dividers, view headers, status bar --------------------------------------------------
 
 COLORREF headerColor(int view) {
+    const bool d = theme::dark();
     switch (view) {
-        case 0: return RGB(0, 150, 190);   // cyan
-        case 1: return RGB(220, 120, 0);   // orange
-        default: return RGB(40, 150, 60);  // green
+        case 0: return d ? RGB(64, 200, 235) : RGB(0, 150, 190);   // cyan
+        case 1: return d ? RGB(255, 166, 60) : RGB(220, 120, 0);   // orange
+        default: return d ? RGB(90, 210, 110) : RGB(40, 150, 60);  // green
     }
 }
 
@@ -677,8 +719,11 @@ void paintMain(HDC dc) {
     RECT rc;
     GetClientRect(gApp.hwnd, &rc);
     // Everything but the children is painted here: the dividers, the headers above each view and the status bar
-    HBRUSH face = GetSysColorBrush(COLOR_BTNFACE);
+    const theme::Palette& pal = theme::pal();
+    HBRUSH face = theme::bgBrush();
+    HBRUSH headerBrush = CreateSolidBrush(pal.header);
     FillRect(dc, &rc, face);
+    FillRect(dc, &gApp.statusRect, headerBrush);
     HFONT old = static_cast<HFONT>(SelectObject(dc, gApp.font));
     SetBkMode(dc, TRANSPARENT);
 
@@ -687,14 +732,14 @@ void paintMain(HDC dc) {
         const int view = hz_layout_slot(gApp.model, slot);
         const RECT& r = gApp.slotRect[slot];
         RECT bar{r.left, r.top, r.right, r.top + header};
-        FillRect(dc, &bar, face);
+        FillRect(dc, &bar, headerBrush);
         SelectObject(dc, gApp.boldFont);
         SetTextColor(dc, headerColor(view));
         RECT title{r.left + px(8), r.top, r.right - px(8), r.top + header};
         std::wstring name = L"≡  " + widen(hz_view_title(view));
         DrawTextW(dc, name.c_str(), -1, &title, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
         SelectObject(dc, gApp.font);
-        SetTextColor(dc, GetSysColor(COLOR_GRAYTEXT));
+        SetTextColor(dc, pal.textDim);
         std::wstring sub = widen(hz_view_subtitle(view));
         DrawTextW(dc, sub.c_str(), -1, &title, DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     }
@@ -704,14 +749,17 @@ void paintMain(HDC dc) {
         const int cx = (b.left + b.right) / 2, cy = (b.top + b.bottom) / 2;
         RECT grip = gApp.barVertical[i] ? RECT{cx - px(1), cy - px(18), cx + px(2), cy + px(18)}
                                         : RECT{cx - px(18), cy - px(1), cx + px(18), cy + px(2)};
-        FillRect(dc, &grip, GetSysColorBrush(COLOR_GRAYTEXT));
+        HBRUSH gripBrush = CreateSolidBrush(pal.track);
+        FillRect(dc, &grip, gripBrush);
+        DeleteObject(gripBrush);
     }
 
-    SetTextColor(dc, GetSysColor(COLOR_WINDOWTEXT));
+    SetTextColor(dc, pal.text);
     RECT text{gApp.statusRect.left + px(10), gApp.statusRect.top, gApp.statusRect.right - px(10), gApp.statusRect.bottom};
     const std::wstring status = statusText();
     DrawTextW(dc, status.c_str(), -1, &text, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     gApp.lastStatus = status;
+    DeleteObject(headerBrush);
 
     // The panel's background
     RECT panel = gApp.panelRect;
@@ -787,14 +835,44 @@ void renderFrame() {
     if (gApp.preview) gApp.preview->render();
 }
 
+/// Looks for a newer version in the background (when Horizore opens and every 30 minutes, if allowed in Settings)
+void startUpdateCheck() {
+    if (!settings::autoCheckEnabled()) return;
+    const HWND target = gApp.hwnd;
+    std::thread([target] {
+        auto* info = new settings::UpdateInfo(settings::checkForUpdates());
+        if (!PostMessageW(target, WM_APP_UPDATE, 0, reinterpret_cast<LPARAM>(info))) delete info;
+    }).detach();
+}
+
+/// Tells the user once per version that a newer one is available, and keeps a note in the status bar
+void announceUpdate(const settings::UpdateInfo& info) {
+    if (!info.ok || !info.newer) {
+        gApp.updateStatus.clear();
+        return;
+    }
+    gApp.updateStatus = L"Update available: Horizore " + widen(info.version) + L" (Settings > Updates & Version)";
+    if (info.version == gApp.notifiedVersion) return;
+    gApp.notifiedVersion = info.version;
+    const std::wstring text = L"Horizore " + widen(info.version) + L" is available. You have " + widen(kVersion) + L".\n\n" +
+                              widen(info.notes.substr(0, 600)) + L"\n\nOpen the download page?";
+    if (MessageBoxW(gApp.hwnd, text.c_str(), L"Horizore update", MB_YESNO | MB_ICONINFORMATION) == IDYES) {
+        ShellExecuteW(gApp.hwnd, L"open", widen(info.url).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    }
+}
+
 LRESULT CALLBACK mainProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    LRESULT menuResult = 0;
+    if (theme::handleMenuMessage(hwnd, msg, wp, lp, menuResult)) return menuResult;
     switch (msg) {
         case WM_CREATE: {
             gApp.hwnd = hwnd;
             gApp.model = hz_model_new();
             gApp.accelerators = createAccelerators();
             SetMenu(hwnd, createMenus());
+            theme::applyToWindow(hwnd);
             createPanel();
+            for (int id : {IDC_PRESET, IDC_SHAPE, IDC_LAYOUT}) theme::applyToControl(ctl(id));
             createFonts();
             placeControls();
 
@@ -819,6 +897,7 @@ LRESULT CALLBACK mainProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             updateTitle();
             SetTimer(hwnd, kFrameTimer, 16, nullptr);
             SetTimer(hwnd, kPanelTimer, 150, nullptr);
+            SetTimer(hwnd, kUpdateTimer, 3000, nullptr);  // the first update check, a moment after opening
             return 0;
         }
         case WM_APP_SHADERS:
@@ -859,11 +938,41 @@ LRESULT CALLBACK mainProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
         case WM_CTLCOLORSTATIC:
-            SetBkMode(reinterpret_cast<HDC>(wp), TRANSPARENT);
-            return reinterpret_cast<LRESULT>(GetSysColorBrush(COLOR_BTNFACE));
+        case WM_CTLCOLORLISTBOX:
+        case WM_CTLCOLOREDIT: {
+            HDC dc = reinterpret_cast<HDC>(wp);
+            SetTextColor(dc, theme::pal().text);
+            SetBkColor(dc, theme::pal().bg);
+            return reinterpret_cast<LRESULT>(theme::bgBrush());
+        }
+        case WM_DRAWITEM:
+            controls::drawButton(reinterpret_cast<const DRAWITEMSTRUCT*>(lp));
+            return TRUE;
+        case WM_NCPAINT:
+        case WM_NCACTIVATE: {
+            const LRESULT r = DefWindowProcW(hwnd, msg, wp, lp);
+            theme::drawMenuBottomLine(hwnd);
+            return r;
+        }
+        case WM_SETTINGCHANGE:
+            // The Windows light / dark choice changed
+            if (lp && wcscmp(reinterpret_cast<LPCWSTR>(lp), L"ImmersiveColorSet") == 0 && theme::mode() == theme::Mode::System) onThemeChanged();
+            return 0;
+        case 0x0320:  // WM_DWMCOLORIZATIONCOLORCHANGED: the accent colour changed
+            onThemeChanged();
+            return 0;
+        case WM_APP_UPDATE: {
+            std::unique_ptr<settings::UpdateInfo> info(reinterpret_cast<settings::UpdateInfo*>(lp));
+            announceUpdate(*info);
+            InvalidateRect(hwnd, &gApp.statusRect, FALSE);
+            return 0;
+        }
         case WM_TIMER:
             if (wp == kFrameTimer) {
                 renderFrame();
+            } else if (wp == kUpdateTimer) {
+                SetTimer(hwnd, kUpdateTimer, 30 * 60 * 1000, nullptr);  // then every 30 minutes
+                startUpdateCheck();
             } else if (wp == kPanelTimer) {
                 refreshPanel();
                 updateTitle();
@@ -897,7 +1006,7 @@ LRESULT CALLBACK mainProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             HWND t = reinterpret_cast<HWND>(lp);
             for (const Slider& s : kSliders) {
                 if (t != ctl(s.id)) continue;
-                const double value = static_cast<double>(SendMessageW(t, TBM_GETPOS, 0, 0)) / s.scale;
+                const double value = static_cast<double>(SendMessageW(t, controls::HZS_GETPOS, 0, 0)) / s.scale;
                 hz_set_double(gApp.model, s.key, value);
                 refreshPanel();
                 updateTitle();
@@ -962,6 +1071,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     gApp.instance = instance;
     INITCOMMONCONTROLSEX icc{sizeof icc, ICC_BAR_CLASSES | ICC_STANDARD_CLASSES};
     InitCommonControlsEx(&icc);
+    theme::init();
+    if (!controls::registerControls(instance)) return 1;
 
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof wc;
@@ -969,9 +1080,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     wc.lpfnWndProc = mainProc;
     wc.hInstance = instance;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_BTNFACE + 1);
+    wc.hbrBackground = nullptr;  // the window paints its own themed background
     wc.lpszClassName = L"HorizoreMainWindow";
     wc.hIcon = LoadIconW(instance, MAKEINTRESOURCEW(IDI_APP));
+    wc.hIconSm = static_cast<HICON>(LoadImageW(instance, MAKEINTRESOURCEW(IDI_APP), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), 0));
     RegisterClassExW(&wc);
     if (!PovView::registerClass(instance) || !PreviewView::registerClass(instance)) return 1;
 
@@ -983,11 +1095,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
 
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+        if (HWND dialog = settings::window(); dialog && IsDialogMessageW(dialog, &msg)) continue;
         if (gApp.accelerators && TranslateAcceleratorW(hwnd, gApp.accelerators, &msg)) continue;
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
     if (gApp.shaderTask.valid()) gApp.shaderTask.wait();
     hz_model_free(gApp.model);
+    controls::shutdown();
     return static_cast<int>(msg.wParam);
 }

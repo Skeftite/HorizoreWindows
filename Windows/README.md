@@ -34,6 +34,17 @@ build-win\Release\Horizore.exe
 
 `ctest` runs the core's tests and `shader_check`, which compiles the HLSL with the same compiler the app uses.
 
+## Look and settings
+
+The window follows the Windows light / dark setting (and the accent colour) live; **File ▸ Settings…** (Ctrl+,) has
+General, Appearance (System / Light / Dark, Space Colour), Updates & Version and Source Code. Buttons and sliders are
+drawn by the app (`src/controls.cpp`, GDI+) with the colours from `src/theme.cpp`. Preferences are kept in
+`HKEY_CURRENT_USER\Software\Horizore`.
+
+Updates: when Horizore opens, and every 30 minutes, it reads the public Supabase table `releases_windows`
+(`src/settings.cpp`); if a newer version is published it tells you once and the Download button opens the file for
+this PC (x64 or arm64). It polls rather than listening for the instant "published" push the Mac app uses.
+
 ## Downloads
 
 Two builds from the same source: `Horizore-<version>.exe` for Intel/AMD PCs (x64) and
@@ -61,5 +72,5 @@ through Windows' emulation, only slower. To build for ARM yourself: `cmake -S Wi
 | Window, three views, panel, menus, shortcuts, `.whsf` Open/Save, quit prompt | written |
 | Direct3D 11 renderer with the ported shader, Direct2D overlay and Preview | written |
 | Compiled and run on a Windows PC | **not yet**: there is no Windows machine here, so the first CI run will show any compile errors |
-| Updates through Supabase (separate table for Windows releases), `.msi` installer | not started |
-| Settings window (General / Appearance / Updates & Version / Source Code), toolbar | not started: the panel on the left holds the settings for now |
+| Update notification from the Supabase `releases_windows` table, Settings window, light/dark mode, icon | written (2.1.1), not run on a PC yet |
+| `.msi` installer, instant (realtime) update push | not started |

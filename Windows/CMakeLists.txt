@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 cmake_policy(SET CMP0091 NEW)
-project(HorizoreWindows VERSION 2.0.1 LANGUAGES CXX)
+project(HorizoreWindows VERSION 2.1.1 LANGUAGES CXX)
 
 # Horizore for Windows: Win32 + Direct3D 11 + Direct2D on top of the shared C++ core in ../Core.
 #   cmake -S Windows -B build-win -A x64
@@ -19,12 +19,16 @@ add_executable(Horizore WIN32
   src/pov_view.cpp
   src/preview_view.cpp
   src/graphics.cpp
+  src/theme.cpp
+  src/controls.cpp
+  src/settings.cpp
   src/Horizore.rc)
 target_link_libraries(Horizore PRIVATE horizore_core
-  d3d11 d3dcompiler dxgi d2d1 dwrite comctl32 comdlg32 shell32 user32 gdi32)
+  d3d11 d3dcompiler dxgi d2d1 dwrite comctl32 comdlg32 shell32 user32 gdi32
+  dwmapi uxtheme gdiplus winhttp advapi32)
 target_compile_definitions(Horizore PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
 set_source_files_properties(src/Horizore.rc PROPERTIES OBJECT_DEPENDS
-  "${CMAKE_CURRENT_SOURCE_DIR}/shaders/pov.hlsl;${CMAKE_CURRENT_SOURCE_DIR}/src/Horizore.manifest")
+  "${CMAKE_CURRENT_SOURCE_DIR}/shaders/pov.hlsl;${CMAKE_CURRENT_SOURCE_DIR}/src/Horizore.manifest;${CMAKE_CURRENT_SOURCE_DIR}/assets/Horizore.ico")
 if(MSVC)
   target_compile_options(Horizore PRIVATE /W4 /utf-8)
   # Our own manifest (modern controls, DPI) is embedded by Horizore.rc: do not let the linker add a second one
