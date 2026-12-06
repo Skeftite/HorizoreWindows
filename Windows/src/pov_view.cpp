@@ -79,6 +79,7 @@ struct PovView::Impl {
     ComPtr<ID3D11PixelShader> ps;
     ComPtr<ID3D11Buffer> uniformBuffer;
     ComPtr<ID3D11Buffer> objectBuffer;
+    ComPtr<ID3D11RasterizerState> rasterizer;
 
     ComPtr<ID2D1RenderTarget> d2d;
     ComPtr<ID2D1SolidColorBrush> brush;
@@ -147,6 +148,13 @@ bool PovView::Impl::createPipeline() {
     if (FAILED(device->CreateBuffer(&bd, nullptr, &uniformBuffer))) return false;
     bd.ByteWidth = sizeof(HZGPUObject) * 8;
     if (FAILED(device->CreateBuffer(&bd, nullptr, &objectBuffer))) return false;
+    // The full-screen triangle winds the other way round from Direct3D's default front face (Metal does
+    // not cull by default), so culling must be off or nothing is drawn
+    D3D11_RASTERIZER_DESC rd{};
+    rd.FillMode = D3D11_FILL_SOLID;
+    rd.CullMode = D3D11_CULL_NONE;
+    rd.DepthClipEnable = TRUE;
+    if (FAILED(device->CreateRasterizerState(&rd, &rasterizer))) return false;
     pipelineReady = true;
     return true;
 }
@@ -366,6 +374,7 @@ void PovView::render() {
 
     D3D11_VIEWPORT vp{0, 0, static_cast<float>(w), static_cast<float>(h), 0, 1};
     d.context->RSSetViewports(1, &vp);
+    d.context->RSSetState(d.rasterizer.Get());
     ID3D11RenderTargetView* targets[] = {d.rtv.Get()};
     d.context->OMSetRenderTargets(1, targets, nullptr);
     d.context->IASetInputLayout(nullptr);
