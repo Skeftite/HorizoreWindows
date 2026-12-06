@@ -11,7 +11,7 @@ history.
   drawn inside the Metal view's own render loop, in the same frame and with the same camera state as the
   picture, instead of by a separate SwiftUI canvas.
 
-## Unreleased — Windows app
+## 2.0.1 — Windows app (first Windows release)
 
 ### Added
 - `Windows/`: the Windows app on the shared core. Win32 window with the three views (POV1, Preview, POV2), a
