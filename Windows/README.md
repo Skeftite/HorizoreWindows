@@ -34,6 +34,12 @@ build-win\Release\Horizore.exe
 
 `ctest` runs the core's tests and `shader_check`, which compiles the HLSL with the same compiler the app uses.
 
+## Downloads
+
+Two builds from the same source: `Horizore-<version>.exe` for Intel/AMD PCs (x64) and
+`Horizore-<version>-arm64.exe` for Windows on ARM (Surface Pro, Copilot+ PCs). The x64 build also runs on ARM PCs
+through Windows' emulation, only slower. To build for ARM yourself: `cmake -S Windows -B build-arm -A ARM64`.
+
 ## How it matches the Mac app
 
 - **Same numbers into the shader.** Each frame the app calls `hz_render_inputs`, exactly like the Mac app, and

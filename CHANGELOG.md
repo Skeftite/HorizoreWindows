@@ -4,6 +4,16 @@ Versions are `major.minor.fix`: big update → first number, small or medium upd
 bug fix → third number. Earlier versions (1.x) are in the [HorizoreMac](https://github.com/Skeftite/horizoreMac)
 history.
 
+## 2.1.0 — Windows: ARM64 build
+
+### Added
+- Native Windows on ARM (arm64) build of Horizore, with exactly the same features as the Intel/AMD (x64) build.
+  Both are built from the same source on GitHub Actions (`Windows/ci/windows.yml`, a matrix of x64 and arm64);
+  the ARM64 build is compiled but, because the build machine is x64, not run there.
+- `Supabase/publish-release.sh`: adds a release row to Supabase and publishes it after checking the download
+  link, for the Mac and Windows tables.
+- Mac stays at 2.0.1 (no change in the Mac app).
+
 ## 2.0.1 — Mac: move gizmo no longer lags
 
 ### Fixed
