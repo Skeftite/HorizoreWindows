@@ -171,13 +171,13 @@ bool handleMenuMessage(HWND hwnd, UINT msg, WPARAM, LPARAM lp, LRESULT& result) 
         const bool hot = (state & (ODS_HOTLIGHT | ODS_SELECTED)) != 0;
         const bool disabled = (state & (ODS_INACTIVE | ODS_DISABLED | ODS_GRAYED)) != 0;
         HBRUSH brush = CreateSolidBrush(hot ? gPal.buttonHover : gPal.bg);
-        FillRect(item->um.hdc, &item->dis.rc, brush);
+        FillRect(item->um.hdc, &item->dis.rcItem, brush);
         DeleteObject(brush);
         SetBkMode(item->um.hdc, TRANSPARENT);
         SetTextColor(item->um.hdc, disabled ? gPal.textDim : gPal.text);
         DWORD flags = DT_CENTER | DT_SINGLELINE | DT_VCENTER;
         if (state & ODS_NOACCEL) flags |= DT_HIDEPREFIX;
-        DrawTextW(item->um.hdc, text, static_cast<int>(mii.cch), &item->dis.rc, flags);
+        DrawTextW(item->um.hdc, text, static_cast<int>(mii.cch), &item->dis.rcItem, flags);
         result = TRUE;
         return true;
     }
