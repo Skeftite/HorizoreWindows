@@ -4,7 +4,8 @@
 
 #include <algorithm>
 
-// GDI+ uses min and max, which NOMINMAX removed
+// GDI+ needs PROPID (not in the lean windows.h) and uses min and max, which NOMINMAX removed
+#include <objidl.h>
 using std::max;
 using std::min;
 #include <gdiplus.h>
