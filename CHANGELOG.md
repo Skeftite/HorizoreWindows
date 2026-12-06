@@ -4,6 +4,13 @@ Versions are `major.minor.fix`: big update → first number, small or medium upd
 bug fix → third number. Earlier versions (1.x) are in the [HorizoreMac](https://github.com/Skeftite/horizoreMac)
 history.
 
+## 2.0.1 — Mac: move gizmo no longer lags
+
+### Fixed
+- The X/Y/Z arrows of the move gizmo lagged behind the picture while dragging the camera. They are now
+  drawn inside the Metal view's own render loop, in the same frame and with the same camera state as the
+  picture, instead of by a separate SwiftUI canvas.
+
 ## Unreleased — Windows app
 
 ### Added
