@@ -1,0 +1,96 @@
+4e∂# Builds the Windows app for Intel/AMD (x64) and for ARM (arm64) on a Windows machine and checks it.
+# Copy this file to .github/workflows/windows.yml in the repository (the stored GitHub token cannot push workflows).
+name: Horizore for Windows
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:   # also lets you press "Run workflow" in the Actions tab
+
+jobs:
+  build:
+    name: build (${{ matrix.arch }})
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            platform: x64
+            can_run: true
+          - arch: arm64
+            platform: ARM64
+            # An ARM64 program cannot run on the x64 build machine, so it is built but not tested there
+            can_run: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S Windows -B build-win -A ${{ matrix.platform }}
+
+      - name: Build
+        run: cmake --build build-win --config Release
+
+      - name: Test (core tests and the shader compiles)
+        if: matrix.can_run
+        run: ctest --test-dir build-win -C Release --output-on-failure
+
+      # The version comes from project(... VERSION x.y.z) in Windows/CMakeLists.txt, so it is bumped in one place.
+      # x64 -> Horizore-<version>.exe, arm64 -> Horizore-<version>-arm64.exe (the names the update server expects)
+      - name: Package
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path Windows/CMakeLists.txt -Pattern 'VERSION\s+(\d+\.\d+\.\d+)').Matches[0].Groups[1].Value
+          $suffix = if ('${{ matrix.arch }}' -eq 'arm64') { '-arm64' } else { '' }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item build-win/Release/Horizore.exe "dist/Horizore-$version$suffix.exe"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Horizore-Windows-${{ matrix.arch }}
+          path: dist/Horizore-*.exe
+          if-no-files-found: error
+
+  # Uploads the x64 installer to Supabase Storage and publishes it in the update server's releases_windows table.
+  # Needs the repository secret SUPABASE_SERVICE_KEY (Settings > Secrets and variables > Actions). The key is only
+  # ever read from that secret: it is not in this file or in the repository.
+  publish:
+    name: publish to Supabase
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_URL: https://aybcyfywjmxyydefturv.supabase.co
+      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: Horizore-Windows-x64
+          path: dist
+
+      - name: Upload the installer and publish the release
+        run: |
+          set -e
+          [ -n "$SUPABASE_SERVICE_KEY" ] || { echo "Secret SUPABASE_SERVICE_KEY is not set"; exit 1; }
+          FILE=$(ls dist/Horizore-*.exe | head -n 1)
+          NAME=$(basename "$FILE")
+          VERSION=$(echo "$NAME" | sed -E 's/^Horizore-([0-9]+\.[0-9]+\.[0-9]+)\.exe$/\1/')
+          echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "Cannot read the version from $NAME"; exit 1; }
+
+          # Release notes: the bullets of this version's Windows section in CHANGELOG.md
+          awk -v v="$VERSION" '
+            /^## / { on = (index($0, "## " v " ") == 1 && $0 ~ /Windows/) ; next }
+            on && /^- / { print }' CHANGELOG.md > notes.txt
+          [ -s notes.txt ] || echo "- Horizore $VERSION for Windows" > notes.txt
+
+          # Storage: same public "releases" bucket as the Mac installers (x-upsert replaces an existing file)
+          curl -sS --fail-with-body -X POST \
+            -H "apikey: $SUPABASE_SERVICE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_KEY" \
+            -H "Content-Type: application/octet-stream" -H "x-upsert: true" \
+            --data-binary @"$FILE" "$SUPABASE_URL/storage/v1/object/releases/$NAME"
+          echo
+
+          sh Supabase/publish-release.sh windows "$VERSION" notes.txt \
+            "$SUPABASE_URL/storage/v1/object/public/releases/$NAME" 10.0.19041
