@@ -1,4 +1,4 @@
-4e∂# Builds the Windows app for Intel/AMD (x64) and for ARM (arm64) on a Windows machine and checks it.
+# Builds the Windows app for Intel/AMD (x64) and for ARM (arm64) on a Windows machine and checks it.
 # Copy this file to .github/workflows/windows.yml in the repository (the stored GitHub token cannot push workflows).
 name: Horizore for Windows
 
@@ -93,4 +93,4 @@ jobs:
           echo
 
           sh Supabase/publish-release.sh windows "$VERSION" notes.txt \
-            "$SUPABASE_URL/storage/v1/object/public/releases/$NAME" 10.0.19041
+            "$SUPABASE_URL/storage/v1/object/public/releases/$NAME" 10.0.19041 --draft

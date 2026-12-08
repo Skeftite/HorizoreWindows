@@ -4,6 +4,13 @@ Versions are `major.minor.fix`: big update → first number, small or medium upd
 bug fix → third number. Earlier versions (1.x) are in the [HorizoreMac](https://github.com/Skeftite/horizoreMac)
 history.
 
+## 2.1.2 — Windows: the .exe is built and published by GitHub Actions
+
+### Changed
+- GitHub Actions builds `Horizore-<version>.exe` (x64) and `Horizore-<version>-arm64.exe`; the version is read from `Windows/CMakeLists.txt`.
+- After a push to `main`, the x64 `.exe` is uploaded to the Supabase `releases` bucket and added to `releases_windows` as an unpublished draft, to be published after a check.
+- `Windows/Supabase/supabase_config.h`: the connection to the update server (public key only).
+
 ## 2.1.1 — Windows: system light/dark mode, new controls, Settings, icon
 
 ### Added

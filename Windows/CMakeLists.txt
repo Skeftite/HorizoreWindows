@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 cmake_policy(SET CMP0091 NEW)
-project(HorizoreWindows VERSION 2.1.1 LANGUAGES CXX)
+project(HorizoreWindows VERSION 2.1.2 LANGUAGES CXX)
 
 # Horizore for Windows: Win32 + Direct3D 11 + Direct2D on top of the shared C++ core in ../Core.
 #   cmake -S Windows -B build-win -A x64

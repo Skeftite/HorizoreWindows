@@ -21,7 +21,7 @@
 namespace app {
 
 /// Version of the Windows app (major.minor.fix, same rule as the Mac app)
-constexpr const char* kVersion = "2.1.1";
+constexpr const char* kVersion = "2.1.2";
 
 inline std::wstring widen(const std::string& s) {
     if (s.empty()) return L"";
