@@ -101,12 +101,12 @@ jobs:
           echo
 
           sh Supabase/publish-release.sh windows "$VERSION" notes.txt \
-            "$SUPABASE_URL/storage/v1/object/public/releases/$NAME" 10.0.19041 --draft
+            "$SUPABASE_URL/storage/v1/object/public/releases/$NAME" 10.0.19041
 
-          # GitHub Release (a draft, like the Supabase row): both installers, tag v<version>
+          # GitHub Release (published, like the Supabase row): both installers, tag v<version>
           if gh release view "v$VERSION" >/dev/null 2>&1; then
             gh release upload "v$VERSION" "$FILE" dist-arm64/Horizore-*.exe --clobber
           else
             gh release create "v$VERSION" "$FILE" dist-arm64/Horizore-*.exe \
-              --draft --target "$GITHUB_SHA" --title "Horizore $VERSION for Windows" --notes-file notes.txt
+              --target "$GITHUB_SHA" --title "Horizore $VERSION for Windows" --notes-file notes.txt
           fi
