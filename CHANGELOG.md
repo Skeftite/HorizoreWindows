@@ -4,6 +4,18 @@ Versions are `major.minor.fix`: big update → first number, small or medium upd
 bug fix → third number. Earlier versions (1.x) are in the [HorizoreMac](https://github.com/Skeftite/horizoreMac)
 history.
 
+## 2.1.3 — Windows: objects no longer jump when they go through the wormhole
+
+### Fixed
+- An object that goes into the mouth no longer jumps out of the other mouth: it now comes out at the mirror image of where it was, so a part of it can still be inside the mouth while the rest is already outside.
+- The part of an object that is inside the mouth is now drawn on the other side (before, the shader could not reach it, so it looked bitten off along the rim of the hole).
+
+## 2.0.2 — Mac: objects no longer jump when they go through the wormhole
+
+### Fixed
+- An object that goes into the mouth no longer jumps out of the other mouth: it now comes out at the mirror image of where it was, so a part of it can still be inside the mouth while the rest is already outside.
+- The part of an object that is inside the mouth is now drawn on the other side (before it looked bitten off along the rim of the hole).
+
 ## 2.1.2 — Windows: the .exe is built and published by GitHub Actions
 
 ### Changed

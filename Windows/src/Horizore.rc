@@ -10,8 +10,8 @@ IDR_POV_SHADER RCDATA "../shaders/pov.hlsl"
 IDI_APP ICON "../assets/Horizore.ico"
 
 1 VERSIONINFO
- FILEVERSION 2,1,2,0
- PRODUCTVERSION 2,1,2,0
+ FILEVERSION 2,1,3,0
+ PRODUCTVERSION 2,1,3,0
 BEGIN
   BLOCK "StringFileInfo"
   BEGIN
@@ -19,11 +19,11 @@ BEGIN
     BEGIN
       VALUE "CompanyName", "Horizore"
       VALUE "FileDescription", "Horizore"
-      VALUE "FileVersion", "2.1.2"
+      VALUE "FileVersion", "2.1.3"
       VALUE "InternalName", "Horizore"
       VALUE "OriginalFilename", "Horizore.exe"
       VALUE "ProductName", "Horizore"
-      VALUE "ProductVersion", "2.1.2"
+      VALUE "ProductVersion", "2.1.3"
     END
   END
   BLOCK "VarFileInfo"
